@@ -17,6 +17,19 @@ const SEARCH_STEP = 10;
 type Rect = { x: number; y: number; w: number; h: number };
 let wordContext: CanvasRenderingContext2D | null = null;
 const wordWidths = new Map<string, number>();
+let boardFontLoad: Promise<void> | null = null;
+
+export function loadBoardFont(): Promise<void> {
+  if (!boardFontLoad) {
+    boardFontLoad = document.fonts
+      .load("700 100px Andika")
+      .then(() => undefined)
+      .catch((reason: unknown) => {
+        console.warn("Unable to load Andika; measuring the fallback font", reason);
+      });
+  }
+  return boardFontLoad;
+}
 
 export interface LayoutMetrics {
   scale: number;
@@ -258,19 +271,22 @@ function freeSpot(
         b.x + (b.w + rect.w) / 2 + gap,
       ]),
     );
-    const candidates = xs.flatMap((x) =>
-      ys.map((y): [number, number] => [x, y]),
-    );
-    candidates.sort(
-      (a, b) =>
-        Math.hypot(a[0] - rect.x, a[1] - rect.y) -
-        Math.hypot(b[0] - rect.x, b[1] - rect.y),
-    );
     for (const group of [all, blockers]) {
-      const spot = candidates.find(([x, y]) =>
-        group.every((other) => !overlaps({ ...rect, x, y }, other, TILE_GAP)),
-      );
-      if (spot) return spot;
+      let closest: [number, number] | null = null;
+      let closestDistance = Infinity;
+      for (const x of xs) {
+        for (const y of ys) {
+          const dx = x - rect.x;
+          const dy = y - rect.y;
+          const distance = dx * dx + dy * dy;
+          if (distance >= closestDistance) continue;
+          if (group.every((other) => !overlaps({ ...rect, x, y }, other, TILE_GAP))) {
+            closest = [x, y];
+            closestDistance = distance;
+          }
+        }
+      }
+      if (closest) return closest;
     }
   }
   return null;

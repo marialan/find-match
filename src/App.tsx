@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import {
+  loadBoardFont,
   loadLanguagePack,
   loadTrialIndex,
   nextTrialNumber,
@@ -33,6 +34,10 @@ function App() {
     trialNumberFromSearch(window.location.search),
   );
   const [selectorPage, setSelectorPage] = useState(0);
+
+  useEffect(() => {
+    void loadBoardFont();
+  }, []);
 
   useEffect(() => {
     let cancelled = false;

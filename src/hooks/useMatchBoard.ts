@@ -8,6 +8,7 @@ import {
   boardObjectWidth,
   boardScale,
   emitContainerEvent,
+  loadBoardFont,
   loadTrial,
   makeBoardObjects,
   nearestCandidate,
@@ -92,9 +93,7 @@ export function useMatchBoard({ trialNum, languagePack }: UseMatchBoardOptions) 
     loadTrial(trialPath(languagePack.code, trialNum), languagePack.code)
       .then(async (loaded) => {
         await preloadAudio(loaded);
-        await document.fonts.load("700 100px Andika").catch((reason: unknown) =>
-          console.warn("Unable to load Andika; measuring the fallback font", reason),
-        );
+        await loadBoardFont();
         setTrial(loaded);
         writeTrialTotal(
           loaded.trial_num,
