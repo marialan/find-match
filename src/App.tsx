@@ -4,6 +4,7 @@ import {
   loadLanguagePack,
   loadTrialIndex,
   nextTrialNumber,
+  syncTrialParam,
   trialIndexPath,
   trialNumberFromSearch,
   TRIALS_PER_PAGE,
@@ -12,17 +13,6 @@ import type { LanguagePack } from "./game.ts";
 import { TrialBoard } from "./components/TrialBoard.tsx";
 import { TrialSelector } from "./components/TrialSelector.tsx";
 import "./App.css";
-
-function syncTrialParam(trialNum: number | null): void {
-  try {
-    const url = new URL(window.location.href);
-    if (trialNum === null) url.searchParams.delete("trial");
-    else url.searchParams.set("trial", String(trialNum));
-    window.history.replaceState(null, "", url.toString());
-  } catch {
-    // file:// origins may reject history updates.
-  }
-}
 
 function App() {
   const [trials, setTrials] = useState<number[] | null>(null);

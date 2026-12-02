@@ -45,6 +45,20 @@ npm run package
 
 This builds the app and creates `artifacts/findmatch-core.zip` plus one `artifacts/findmatch-lang-<code>.zip` per language folder. The packaging script clears and recreates the `artifacts/` directory first, so move or back up anything there that you need to keep. Packaging uses `tar.exe` to write portable ZIP paths.
 
+### Upload ZIPs to the CMS
+
+`npm run cms:upload` sends the ZIPs straight to the Curious Reader CMS. It acts as a client of the CMS's MCP endpoint, so no MCP server needs to be added to VS Code. Put your personal MCP token (from the CMS admin site's "MCP tokens" tab) in the git-ignored `.env.local` as `CURIOUS_READER_MCP_TOKEN=<token>`.
+
+1. Review the plan. This validates the ZIPs and icon locally, makes only read-only CMS calls, and prints each file's size, SHA-256, current CMS version and a plan ID:
+
+   ```powershell
+   npm run cms:upload -- --dir artifacts --notes "What changed in this build"
+   ```
+
+2. Upload exactly that plan by rerunning the same command with `--confirm=<planId>`. If a ZIP, the notes or the CMS's latest version changed since step 1, the plan ID no longer matches and nothing is uploaded.
+
+The engine goes first, then each language pack with `find-match-icon.png` attached. Each file is sent in 4 MiB chunks and checksummed by the CMS. Afterwards, the command downloads the new version and checks that it matches the local file byte-for-byte. A failed upload cancels its session, so nothing partial is saved. Use `--only engine` or `--only english` to upload a subset, `--icon <png>` or `--no-icon` to change the icon, and `--help` for all options. Uploads arrive as development versions. Promotion and publishing stay with Curious Learning staff.
+
 ## Developer commands
 
 Run these from the repository root:
@@ -58,6 +72,7 @@ Run these from the repository root:
 | `npm run build` | Typecheck and build the standalone app into `dist/` |
 | `npm run preview` | Serve the built app locally for a browser smoke test |
 | `npm run package` | Build the engine and one ZIP per language folder |
+| `npm run cms:upload` | Dry-run or upload ZIPs to the CMS as development versions (see above) |
 | `node scripts/validate-packs.mjs` | Check all language packs before packaging |
 
 Before sharing a change, run `npm run typecheck`, `npm test`, and `npm run build`. The automated tests cover focused engine/data and layout checks; use the manual offline and viewport checks in the [test specification](docs/TESTSPEC.md) for release-level verification.
@@ -73,8 +88,9 @@ Before sharing a change, run `npm run typecheck`, `npm test`, and `npm run build
 | `public/lang/<code>/trials/index.json` | List of trials shipped in each pack |
 | `public/lang/english/trials/trial-<n>.json` | Trial boards and matching relationships |
 | `public/lang/english/images/`, `public/lang/english/audios/` | Language-pack media referenced by trial data |
-| `scripts/test-engine.mjs`, `scripts/test-layout.mjs` | Automated engine/data and layout checks |
+| `scripts/test-engine.mjs`, `scripts/test-layout.mjs`, `scripts/test-cms-upload.mjs` | Automated engine/data, layout, and CMS-upload checks |
 | `scripts/package.mjs` | Standalone engine and language ZIP packaging |
+| `scripts/cms-upload.mjs` | Validated, chunked CMS upload with plan confirmation |
 | `dist/` | Generated standalone build; recreate with `npm run build` |
 | `artifacts/` | Generated packaging output; recreate with `npm run package` |
 
@@ -102,7 +118,7 @@ To add a language, copy the folder layout under `public/lang/english/` to
 	missing files, and invalid pack metadata. A release operator can run
 	`npm run package` to make the ZIP; packaging discovers new folders
 	automatically, with no game-code changes. Upload the language ZIP and its
-	separate tile icon via the Curious Reader CMS. Ask Curious Learning staff
+	separate tile icon with `npm run cms:upload`. Ask Curious Learning staff
 	to register a new language code before uploading it.
 
 To add a trial to an existing pack:
@@ -122,7 +138,7 @@ The authoritative schema, validation behavior, and media-path rules are in [DEVS
   has four matching pairs. Only the 36 existing words with recordings are
   included; all appear once with a speaker, and the 12 with real pictures
   also appear once with their picture. Word-placeholder images are not used.
-  The vocabulary in `public/lang/english/words.md` remains a source list;
+  The vocabulary in `test-trials/words.md` remains a source list;
   words without recordings are omitted from playable trials.
 - `cr_lang` selects the pack. An absent or unsupported code falls back to English; an installed but broken pack shows an error instead of silently showing English content. Only English is checked in; replace its placeholder content with reviewed learning content before publishing.
 - `?trial=<number>` opens a trial directly. With no valid trial number, the selector is shown.

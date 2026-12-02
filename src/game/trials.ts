@@ -113,6 +113,19 @@ export function trialNumberFromSearch(search: string): number | null {
   return /^[1-9]\d*$/.test(value) ? Number(value) : null;
 }
 
+export function syncTrialParam(trialNum: number | null): void {
+  if (typeof window.ReactNativeWebView?.postMessage === "function") return;
+  const url = new URL(window.location.href);
+  if (trialNum === null) url.searchParams.delete("trial");
+  else url.searchParams.set("trial", String(trialNum));
+  try {
+    window.history.replaceState(null, "", url.toString());
+  } catch (error) {
+    // Standalone file:// browsers may reject same-page history updates.
+    console.warn("Unable to update the trial URL", error);
+  }
+}
+
 export function trialPath(langCode: string, trialNum: number): string {
   if (
     !validLanguageCode(langCode) ||

@@ -229,15 +229,58 @@
   completed; a partially solved and an unplayed trial do not.
 - TC-11.3: The next trial for a given trial is the next number in the index;
   the last indexed trial has none.
-- TC-11.4: Selecting a trial sets the `trial` query parameter and returning to
-  the selector clears it, with no network request in either direction.
+- TC-11.4: In a standalone browser, selecting or advancing sets the `trial`
+  query parameter, reload resumes that trial, and returning to the selector
+  clears it. With the Curious Reader bridge present, the same actions change
+  screens without writing browser history; the entire launch URL stays
+  unchanged. Reload must honor the original launch (selector or direct trial).
+  Neither runtime makes a network request for navigation.
   Returning selects the page containing the current trial by its sorted-index
   position, not its trial number. Verify page-2 selection and return (trial 20
   in the English pack), direct launch and reload, next-trial navigation across
   a page boundary, and return from a first-page trial.
+  In the diagnostic build, check in portrait and short landscape that the
+  panel clears the footer with details both expanded and collapsed. Tap the
+  selector page controls and the board's Back, Reset and available Next buttons.
 - TC-11.5: At every viewport size used by UI-TC-8 (including 320×568,
   360×640, 414×896, 812×375, and 568×320), all 12 tiles of a full selector
   page render inside the selector panel with no page-level or panel scroll.
+
+### Module 12 — CMS Upload
+Automated cases (`scripts/test-cms-upload.mjs`) use generated fixture files
+and a loopback mock CMS that answers in the MCP Streamable HTTP event-stream
+format; they never contact the real CMS.
+- TC-12.1: Local validation accepts a valid engine ZIP, language ZIP, and
+  icon, and rejects each of these before any CMS request: an engine ZIP
+  without a root `index.html`, with a `lang/` entry, or whose `index.html`
+  has `type="module"`; a language ZIP with a path outside `lang/<langCode>/`;
+  an engine and language ZIP sharing a path; and an icon that is not a PNG,
+  not square, or smaller than 192×192.
+- TC-12.2: A run without `--confirm` calls only `list_engine_slugs` and
+  `list_inventory`, prints each file's size and SHA-256 and a plan ID, and
+  succeeds. The token is sent only as the `x-api-key` header and never
+  appears in output, even when the server echoes it in an error.
+- TC-12.3: A confirmed run with the matching plan ID uploads the engine and
+  then the language pack. `begin_upload` declares the file size, chunk
+  indexes run sequentially from 0, the reassembled chunks equal the local
+  bytes, and the final call carries the `uploadId`, local `sha256`, version
+  notes, and (language pack only) the icon. Verification checks the
+  inventory size and the downloaded SHA-256.
+- TC-12.4: A wrong plan ID, a file changed after the dry run, or missing
+  version notes makes zero write calls.
+- TC-12.5: A transient error on a chunk call is retried and the upload
+  succeeds. A non-transient chunk error or a server checksum mismatch calls
+  `abort_upload` for that session, makes no final upload call, uploads no
+  later file, and exits non-zero. A downloaded file whose SHA-256 differs
+  fails verification.
+- TC-12.6: The client refuses any tool outside its allowlist (for example
+  `promote_content`) without sending a request.
+- TC-12.7: A missing token, or an endpoint that is neither HTTPS nor
+  loopback, stops the run before any request.
+- TC-12.8 (manual): Against the live CMS, a dry run of the release ZIPs
+  prints the expected plan and writes nothing. After the plan is approved,
+  the confirmed run reports each new development version and passes
+  verification; nothing is promoted.
 
 ## 3. UI acceptance test cases (per UISPEC Gherkin scenarios)
 
@@ -317,13 +360,15 @@ before any release candidate is approved:
 
 ## 5. Build-and-test sequence
 
-1. Run static/type checks and unit tests (Modules 1–10 test cases, §2).
+1. Run static/type checks and unit tests (Modules 1–12 test cases, §2).
 2. Run UI/acceptance tests (§3) against a headless or real browser.
 3. Build the standalone target and run the dry-run protocol (§4).
 4. Build the engine and language ZIPs and run packaging test cases (TC-10.1
    –10.3).
 5. Extract the built ZIPs into a clean directory and repeat the dry-run
    protocol (§4) against the extracted `index.html`.
+6. Upload approved ZIPs with the Module 12 command: dry run, approve the
+   printed plan, then confirm (TC-12.8).
 
 ## 6. Validation criteria
 

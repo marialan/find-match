@@ -117,6 +117,25 @@ for (const search of ['', '?trial=0', '?trial=-1', '?trial=abc', '?trial=2.5']) 
 assert.equal(buildTrialPath('english', 2), 'lang/english/trials/trial-2.json')
 console.log('trial selection: ok')
 
+// TC-11.4: the WebView owns its launch URL, even when it contains a direct trial.
+const { syncTrialParam } = await import('../src/game/trials.ts')
+const launch = 'file:///game/index.html?cr_lang=english&cr_user_id=test&trial=12#board'
+window.location = { href: launch }
+const historyWrites = []
+window.history = { replaceState(_state, _unused, href) { historyWrites.push(href); window.location.href = href } }
+window.ReactNativeWebView = { postMessage() {} }
+syncTrialParam(13)
+syncTrialParam(null)
+assert.deepEqual(historyWrites, [])
+assert.equal(window.location.href, launch)
+delete window.ReactNativeWebView
+syncTrialParam(13)
+syncTrialParam(null)
+assert.deepEqual(historyWrites, [launch.replace('trial=12', 'trial=13'), launch.replace('&trial=12', '')])
+delete window.location
+delete window.history
+console.log('embedded and standalone trial navigation: ok')
+
 // TC-1.6 / TC-11.1 / TC-11.3: trial index parsing, pagination, and next-trial lookup.
 const shippedIndex = JSON.parse(fs.readFileSync(path.join(root, 'public', 'lang', 'english', 'trials', 'index.json'), 'utf8'))
 assert.deepEqual(validateTrialIndex(shippedIndex), shippedIndex.trials)
@@ -157,7 +176,7 @@ for (const trialNum of shippedIndex.trials) {
   }
 }
 const wordLevels = new Map(
-  [...fs.readFileSync(path.join(root, 'public', 'lang', 'english', 'words.md'), 'utf8')
+  [...fs.readFileSync(path.join(root, 'test-trials', 'words.md'), 'utf8')
     .matchAll(/^\|\s*([a-z]+)\s*\|\s*(\d+)\s*\|$/gm)]
     .map(([, word, level]) => [word, Number(level)]),
 )

@@ -44,5 +44,6 @@ The `curious-reader-cms` MCP server (see `docs/third-party-game-spec.md`, sectio
 1. Run read-only tools first (`list_engine_slugs`, `list_core_slugs`, `list_inventory`) to check current state.
 2. Before calling any write tool, state the exact tool and arguments, note whether it is irreversible (slug reservations are permanent), and wait for explicit user approval.
 3. Never set `confirmed: true` on a slug tool until the user has approved the exact slug.
-4. Never request, store, or echo MCP tokens; they are supplied only through the `mcp.json` password prompt.
+4. Never request, store, or echo MCP tokens. Chat MCP tools receive the token through the `mcp.json` password prompt; `npm run cms:upload` reads it only from `CURIOUS_READER_MCP_TOKEN` (the process environment or the git-ignored `.env.local`). Never open `.env.local` or print the variable.
 5. Do not use `promote_content` or `demote_content` unless the user explicitly asks; promotion and publishing are staff-controlled.
+6. Upload ZIPs with `npm run cms:upload` (DEVSPEC Module 12), not by pasting Base64 into MCP tool calls. Run it without `--confirm` first, show the user the printed plan, and rerun with `--confirm=<planId>` only after the user approves that plan.

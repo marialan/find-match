@@ -363,7 +363,9 @@ solved pair as solved and leaves unsolved pairs interactive.
 - Emit exactly one `summary_data` update for the completed trial's lifetime
   aggregates (such as `trials_completed`) using `"add"` semantics, per
   `docs/third-party-game-spec.md` §6.3.
-- Never perform any network I/O anywhere in the codebase.
+- Never perform any network I/O in the shipped game (the `src/` runtime and
+  the engine and language ZIPs). Only the unpackaged Module 12 upload command
+  may contact the CMS.
 
 **Exit criterion:** A full offline play session (per TESTSPEC dry-run
 protocol) shows zero network requests, zero `NETGUARD_BLOCK` entries, and one
@@ -410,13 +412,65 @@ trials without editing the URL.
 - Returning from a board opens the selector page containing the current trial
   in the sorted index, including after direct launch, reload, or next-trial
   navigation. A selector-only launch starts on the first page.
-- Keep the selected trial reflected in the `trial` query parameter so a
-  reload resumes the same trial, and clear it when returning to the selector.
+- In a standalone browser, keep the selected trial in the `trial` query
+  parameter so reload resumes it; clear the parameter on return to the selector.
+  In Curious Reader (the `window.ReactNativeWebView.postMessage` bridge is
+  present), select, advance, and return without writing browser history or
+  changing the launch URL. Reload uses the original launch parameters.
 
 **Exit criterion:** With an index of more than 12 trials, every trial is
 reachable from the selector, completed trials are visibly marked, the board's
 back control returns to the selector, and the next-trial control advances to
 the next indexed trial only after the current trial is complete.
+
+### Module 12 — CMS Upload
+**Goal:** Upload the Module 10 ZIPs to the Curious Reader CMS the same way
+every time, as development versions only.
+
+**Tasks:**
+- Provide `npm run cms:upload`, a developer command that is never packaged.
+  It is an MCP client of the CMS endpoint (`docs/third-party-game-spec.md`
+  §8.1) over HTTPS, so no MCP server has to be registered in the editor.
+- Take one directory holding `findmatch-core.zip` and/or
+  `findmatch-lang-<langCode>.zip` files (default `artifacts/`), optionally
+  limited to named parts, and a tile icon attached to every language-pack
+  upload (default `find-match-icon.png`).
+- Before contacting the CMS, validate every file and compute its SHA-256:
+  - engine ZIP: `index.html` at the root, no `lang/` entries, no `.map`
+    files, and no `type="module"` or `crossorigin` in `index.html`;
+  - language ZIP: only `lang/<langCode>/` paths, including `pack.json` and
+    `trials/index.json`;
+  - no path shared by the engine ZIP and a language ZIP, and no file over
+    200 MB;
+  - icon: a square PNG of at least 192×192.
+- Without confirmation, call only the read-only tools `list_engine_slugs` and
+  `list_inventory`, require `findmatch` to be reserved and initialized as a
+  Layout A engine, and print the plan: each file's name, size, SHA-256,
+  target, and current latest version; the version notes; the icon; and a plan
+  ID derived from all of them.
+- Write only when run with version notes and `--confirm=<planId>`. Recompute
+  the plan first and stop before any write if the ID differs.
+- Upload the engine first, then each language pack, each through a chunked
+  session (`docs/third-party-game-spec.md` §8.1a): `begin_upload` with
+  `totalSize`, strictly sequential `upload_chunk` calls of at most 4 MiB of
+  raw bytes, then `upload_core_game` or `upload_language_pack` with the
+  `uploadId` and the local `sha256`. Retry a chunk after a transient network
+  or server error. On any other failure, including a server checksum
+  mismatch, call `abort_upload` and stop without uploading later files.
+- After each upload, require `list_inventory` to show a new development
+  version with the local size, and require the ZIP (and icon) downloaded
+  without credentials from `/api/content/zip/<id>` (`/api/content/icon/<id>`)
+  to match the local SHA-256.
+- Call only the tools named above. Never call promote, demote, version-note,
+  manifest, or slug-reservation tools.
+- Read the personal MCP token only from `CURIOUS_READER_MCP_TOKEN`. Send it
+  only in the `x-api-key` header of CMS MCP requests, and never print, log,
+  or write it.
+
+**Exit criterion:** Against a mocked CMS, a dry run makes only read-only
+calls; a confirmed run uploads byte-identical files and verifies them; and a
+mid-upload failure aborts the session and uploads nothing further. Against the
+live CMS, a dry run prints the plan without writing.
 
 ---
 
@@ -491,6 +545,11 @@ Functional tree (by purpose) mapped to an artifact-lifecycle classification:
   `findmatch`; use it for package artifact names and every `cr_event` envelope.
 - Build must produce a **standalone** target: bundler public path `./`, no
   `.map` files, no analytics/feature-flag SDK network code.
+- CMS uploads (Module 12) read `CURIOUS_READER_MCP_TOKEN`, a personal MCP
+  token with at least "upload only" scope, from the process environment or
+  the git-ignored `.env.local`. `CMS_MCP_URL` overrides the default endpoint
+  `https://cms.curiouslearning.net/mcp`; any endpoint other than a loopback
+  test server must use HTTPS.
 
 ## 10. Technology stack (rationale deferred to Resolved Decisions once chosen)
 
@@ -514,6 +573,11 @@ Functional tree (by purpose) mapped to an artifact-lifecycle classification:
    is fully playable end-to-end.
 5. Package the engine ZIP and one language ZIP per §Module 10 and repeat step
    3 against the extracted ZIP contents.
+6. Upload per Module 12: run
+   `npm run cms:upload -- --dir <zip-directory> --notes "<version notes>"`,
+   review the printed plan, and after it is approved rerun the same command
+   with `--confirm=<planId>`. Uploads become development versions; promotion
+   and Publish remain staff-controlled.
 
 ## 12. Deliverables per milestone
 
@@ -522,7 +586,7 @@ Functional tree (by purpose) mapped to an artifact-lifecycle classification:
 | M1 — MVP interaction | Modules 1–5, 8, 11 |
 | M2 — Better interaction | Module 6 |
 | M3 — Great interaction | Module 7 |
-| M4 — Container compliance | Modules 9–10 |
+| M4 — Container compliance | Modules 9–10, 12 |
 
 ---
 
@@ -549,12 +613,16 @@ Functional tree (by purpose) mapped to an artifact-lifecycle classification:
   words, pictures, and rhymes through the existing `pair_id` schema.
 - The trial to play is chosen on the Trial Selector screen (Module 11), which
   lists the trials named by the language pack's trial index (§2.3), 12 per
-  page. The `trial` query parameter still opens one trial directly and is
-  kept in sync with the learner's selection (resolves OQ-7).
+  page. The `trial` query parameter opens one trial directly in either runtime;
+  only standalone browsers sync it with subsequent selections (resolves OQ-7).
 - Missing/corrupt audio falls back to an offline auto-generated voice in the learning language (tone if no on-device voice); missing/corrupt images use
   a neutral placeholder; `Promise.allSettled` allows loading to continue.
 - Each completed trial emits exactly one `trial_completed` event and one
   `summary_data` update.
+- CMS uploads use a repository command acting as an MCP client (Module 12)
+  instead of an editor-registered MCP server, because organization policy
+  blocks adding MCP servers and the editor's MCP tools cannot read local
+  files.
 - Loading is a textless visual state.
 - The mobile game shell is contained in the visual viewport with no page-level
   scroll, and object bounds remain inside the board. This containment applies

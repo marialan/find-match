@@ -118,6 +118,9 @@ Two distinct celebrations exist (DEVSPEC Module 5):
   opens that next trial.
 - Both controls sit in the board footer alongside the existing reset control
   and are icon-only, consistent with the textless design goal.
+- In diagnostic builds, the loading diagnostics panel sits above the board
+  footer or selector page controls. Expanding or collapsing its details
+  must not cover these controls or intercept taps on them.
 
 ## 2. States
 
