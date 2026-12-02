@@ -312,13 +312,16 @@
     0 8px 12px rgba(80, 75, 52, 0.12),
     inset 0 2px rgba(255, 255, 255, 0.45);
 }
+.object-glyph picture {
+  position: absolute;
+  inset: 0;
+}
 .object-image {
-  width: 94%;
-  height: 94%;
-  padding: 0;
-  border-radius: inherit;
-  object-fit: contain;
-  background: #fff;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
   user-select: none;
 }
 .word-target {
@@ -371,6 +374,7 @@
 }
 .match-object.has-image:not(.is-combined) .object-glyph {
   background: #fff;
+  overflow: hidden;
 }
 .is-highlighted .object-glyph {
   box-shadow:
@@ -408,6 +412,7 @@
 }
 .is-combined .glyph-part.has-image {
   background: #fff;
+  position: relative;
 }
 .is-combined .glyph-part {
   display: grid;

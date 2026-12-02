@@ -112,8 +112,10 @@
   outer corners of its segment and remains above the play-area decorations.
 - TC-5.7: Standalone image cards and image segments in combined cards have a
   white surface behind the image, while the paired text segment retains its
-  side color. Images preserve their intrinsic aspect ratio with contain
-  behavior and show no cropping or distortion.
+  side color. At desktop and mobile sizes, verify that wide and tall images
+  fill the image surface without distortion: wide images crop equally at
+  the left and right, tall images at the top and bottom. No image extends
+  beyond the rounded tile or into the adjacent text segment.
 - TC-5.3: Solving the last pair triggers the trial-complete celebration,
   which is distinguishable from the match celebration.
 - TC-5.4: Pointer down/move on a combined tile does not start a drag or change

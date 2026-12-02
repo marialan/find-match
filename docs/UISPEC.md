@@ -51,9 +51,11 @@
   text size at the same board dimensions.
   Combined cards retain each object's width without crossing the divider.
 - Image-backed cards and image segments in combined cards have a white
-  surface. Images preserve their intrinsic aspect ratio and fit inside the
-  available area without cropping or distortion; text segments retain their
-  side color.
+  surface. Center the image and scale it without distortion to fill that
+  surface, cropping any excess equally on opposite sides. Clip the image
+  to the tile's rounded corners. In a combined card, the image fills only
+  its segment, with rounded outer corners and a straight edge against the
+  text segment. The text segment retains its side color.
 - The board's usable area never allows an object's rest or dragged position to
   extend past its visible bounds (DEVSPEC Module 3).
 
